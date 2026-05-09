@@ -1,0 +1,755 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CFO-Agent Copilot</title>
+<script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
+<style>
+  :root {
+    --navy: #1B2A4A;
+    --navy-light: #2d4a7a;
+    --blue: #185FA5;
+    --blue-light: #E6F1FB;
+    --green: #3B6D11;
+    --green-light: #EAF3DE;
+    --purple: #534AB7;
+    --purple-light: #EEEDFE;
+    --amber: #854F0B;
+    --amber-light: #FAEEDA;
+    --red: #A32D2D;
+    --red-light: #FCEBEB;
+    --gray: #888;
+    --border: #e8e8e8;
+    --bg: #fafafa;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Segoe UI', -apple-system, sans-serif;
+    font-size: 13px;
+    background: var(--bg);
+    color: #333;
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    overflow: hidden;
+  }
+
+  /* ===== HEADER ===== */
+  .header {
+    background: var(--navy);
+    padding: 14px 16px;
+    color: #fff;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-shrink: 0;
+  }
+  .header .logo {
+    display: flex;
+    align-items: flex-end;
+    gap: 2px;
+  }
+  .header .logo div {
+    background: #fff;
+    border-radius: 1.5px 1.5px 0 0;
+  }
+  .header .title {
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: -0.2px;
+  }
+  .header .context {
+    margin-left: auto;
+    font-size: 10px;
+    background: rgba(255,255,255,0.15);
+    padding: 4px 12px;
+    border-radius: 6px;
+    max-width: 120px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .header .reset-btn {
+    font-size: 10px;
+    color: rgba(255,255,255,0.5);
+    cursor: pointer;
+    padding: 4px 8px;
+    border: 1px solid rgba(255,255,255,0.25);
+    border-radius: 5px;
+    background: none;
+    transition: all 0.15s;
+  }
+  .header .reset-btn:hover {
+    color: #fff;
+    border-color: #fff;
+    background: rgba(255,255,255,0.1);
+  }
+
+  /* ===== STATUS BAR ===== */
+  .status-bar {
+    padding: 6px 16px;
+    font-size: 10px;
+    color: var(--gray);
+    background: #fff;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+  .status-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--green);
+  }
+  .status-dot.loading { background: var(--amber); animation: pulse 1s infinite; }
+  .status-dot.error { background: var(--red); }
+  @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.4; } }
+
+  /* ===== CHAT ===== */
+  .chat {
+    flex: 1;
+    overflow-y: auto;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    scroll-behavior: smooth;
+  }
+
+  .welcome {
+    text-align: center;
+    color: #aaa;
+    padding: 40px 20px 20px;
+    font-size: 12px;
+    line-height: 2;
+  }
+  .welcome .logo-big {
+    display: flex;
+    align-items: flex-end;
+    gap: 3px;
+    justify-content: center;
+    margin-bottom: 16px;
+  }
+  .welcome .logo-big div {
+    background: var(--navy);
+    border-radius: 2px 2px 0 0;
+  }
+  .welcome b { color: var(--navy); }
+  .welcome .examples {
+    margin-top: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    align-items: center;
+  }
+  .welcome .examples span {
+    font-size: 11px;
+    color: var(--blue);
+    background: var(--blue-light);
+    padding: 6px 14px;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: background 0.15s;
+    max-width: 90%;
+  }
+  .welcome .examples span:hover { background: #B5D4F4; }
+
+  /* ===== MESSAGES ===== */
+  .msg {
+    max-width: 90%;
+    padding: 12px 16px;
+    border-radius: 14px;
+    line-height: 1.65;
+    word-wrap: break-word;
+    font-size: 12.5px;
+    animation: fadeIn 0.2s ease;
+  }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+
+  .msg-user {
+    background: var(--blue-light);
+    color: #0C447C;
+    align-self: flex-end;
+    border-bottom-right-radius: 4px;
+  }
+
+  .msg-assistant {
+    background: #fff;
+    color: #333;
+    align-self: flex-start;
+    border: 1px solid var(--border);
+    border-bottom-left-radius: 4px;
+  }
+
+  .tier-badge {
+    display: inline-block;
+    font-size: 9px;
+    padding: 3px 10px;
+    border-radius: 5px;
+    margin-bottom: 8px;
+    font-weight: 600;
+    letter-spacing: 0.2px;
+  }
+  .tier-T0 { background: var(--blue-light); color: var(--blue); }
+  .tier-T1 { background: var(--green-light); color: var(--green); }
+  .tier-T2 { background: var(--purple-light); color: var(--purple); }
+
+  .msg-assistant b { color: var(--navy); }
+  .msg-assistant code {
+    background: #f3f3f3;
+    padding: 1px 6px;
+    border-radius: 4px;
+    font-size: 11px;
+    font-family: 'Cascadia Code', Consolas, monospace;
+  }
+  .msg-assistant .src {
+    font-size: 10px;
+    color: #bbb;
+    margin-top: 10px;
+    padding-top: 8px;
+    border-top: 1px solid #f0f0f0;
+  }
+
+  .typing {
+    align-self: flex-start;
+    padding: 12px 16px;
+    font-size: 12px;
+    color: #aaa;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .typing .dots span {
+    display: inline-block;
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: #bbb;
+    animation: bounce 1.2s infinite;
+  }
+  .typing .dots span:nth-child(2) { animation-delay: 0.15s; }
+  .typing .dots span:nth-child(3) { animation-delay: 0.3s; }
+  @keyframes bounce { 0%,80%,100% { transform: translateY(0); } 40% { transform: translateY(-5px); } }
+
+  /* ===== SUGGESTIONS ===== */
+  .suggestions {
+    padding: 8px 16px;
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    flex-shrink: 0;
+    border-top: 1px solid #eee;
+    background: #fff;
+  }
+  .suggestions span {
+    font-size: 10px;
+    color: var(--blue);
+    background: var(--blue-light);
+    padding: 5px 12px;
+    border-radius: 7px;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .suggestions span:hover {
+    background: #B5D4F4;
+    transform: translateY(-1px);
+  }
+
+  /* ===== INPUT ===== */
+  .input-bar {
+    display: flex;
+    gap: 8px;
+    padding: 12px 16px;
+    border-top: 1px solid #e0e0e0;
+    background: #fff;
+    flex-shrink: 0;
+    align-items: center;
+  }
+  .input-bar input {
+    flex: 1;
+    border: 1.5px solid #ddd;
+    border-radius: 10px;
+    padding: 10px 16px;
+    font-size: 12.5px;
+    outline: none;
+    font-family: inherit;
+    color: #333;
+    transition: border-color 0.15s;
+  }
+  .input-bar input:focus { border-color: var(--blue); }
+  .input-bar input::placeholder { color: #bbb; }
+  .input-bar .send {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    background: var(--navy);
+    border: none;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: background 0.15s;
+    flex-shrink: 0;
+  }
+  .input-bar .send:hover { background: var(--navy-light); }
+  .input-bar .send:disabled { background: #ccc; cursor: default; }
+  .input-bar .send svg { fill: #fff; }
+
+  /* ===== CONFIG PANEL ===== */
+  .config-panel {
+    display: none;
+    padding: 16px;
+    background: #fff;
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+  .config-panel.show { display: block; }
+  .config-panel label {
+    font-size: 11px;
+    color: var(--gray);
+    display: block;
+    margin-bottom: 4px;
+  }
+  .config-panel input {
+    width: 100%;
+    border: 1px solid #ddd;
+    border-radius: 6px;
+    padding: 8px 12px;
+    font-size: 12px;
+    margin-bottom: 10px;
+    font-family: monospace;
+  }
+  .config-panel .save-btn {
+    background: var(--navy);
+    color: #fff;
+    border: none;
+    padding: 8px 20px;
+    border-radius: 6px;
+    font-size: 12px;
+    cursor: pointer;
+    width: 100%;
+  }
+  .config-panel .save-btn:hover { background: var(--navy-light); }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="logo">
+    <div style="width:5px;height:10px"></div>
+    <div style="width:5px;height:16px"></div>
+    <div style="width:5px;height:13px"></div>
+  </div>
+  <span class="title">CFO-Agent Copilot</span>
+  <span class="context" id="contextBadge">Loading...</span>
+  <button class="reset-btn" onclick="resetChat()">Reset</button>
+</div>
+
+<div class="status-bar">
+  <div class="status-dot" id="statusDot"></div>
+  <span id="statusText">Connecting to workbook...</span>
+</div>
+
+<div class="chat" id="chat">
+  <div class="welcome" id="welcome">
+    <div class="logo-big">
+      <div style="width:6px;height:14px"></div>
+      <div style="width:6px;height:22px"></div>
+      <div style="width:6px;height:18px"></div>
+    </div>
+    <b>CFO-Agent Copilot</b><br>
+    Ask questions about your portfolio company's financial data.<br><br>
+    <div class="examples" id="welcomeExamples">
+      <span onclick="sendMessage('What is the cash balance?')">What is the cash balance?</span>
+      <span onclick="sendMessage('What is the current ratio?')">What is the current ratio?</span>
+      <span onclick="sendMessage('Show EBITDA margin')">Show EBITDA margin</span>
+      <span onclick="sendMessage('Revenue vs OL3 variance')">Revenue vs OL3 variance</span>
+    </div>
+  </div>
+</div>
+
+<div class="suggestions" id="suggestions">
+  <span onclick="sendMessage('Cash balance')">Cash balance</span>
+  <span onclick="sendMessage('Current ratio')">Current ratio</span>
+  <span onclick="sendMessage('EBITDA margin')">EBITDA margin</span>
+  <span onclick="sendMessage('Revenue vs OL3')">Revenue vs OL3</span>
+</div>
+
+<div class="input-bar">
+  <input type="text" id="userInput" placeholder="Ask about financial data..."
+         onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();sendFromInput()}" />
+  <button class="send" id="sendBtn" onclick="sendFromInput()">
+    <svg width="15" height="15" viewBox="0 0 24 24"><path d="M2 21l21-9L2 3v7l15 2-15 2z"/></svg>
+  </button>
+</div>
+
+<script>
+// ============================================================
+// STATE
+// ============================================================
+let apiKey = '';
+let model = 'claude-haiku-4-5-20251001';
+let systemPrompt = '';
+let chatHistory = [];
+let isProcessing = false;
+let workbookData = null;
+let companyName = '';
+let statementType = '';
+
+// ============================================================
+// OFFICE.JS INIT
+// ============================================================
+Office.onReady(function(info) {
+  if (info.host === Office.HostType.Excel) {
+    setStatus('connected', 'Connected to Excel');
+    extractWorkbookData();
+  } else {
+    setStatus('error', 'Not running in Excel');
+  }
+});
+
+function setStatus(type, text) {
+  const dot = document.getElementById('statusDot');
+  const txt = document.getElementById('statusText');
+  dot.className = 'status-dot' + (type === 'loading' ? ' loading' : type === 'error' ? ' error' : '');
+  txt.textContent = text;
+}
+
+// ============================================================
+// CONFIG: Read from Settings sheet C26 (API key) and C27 (Model)
+// ============================================================
+async function loadConfigFromSheet() {
+  try {
+    await Excel.run(async (context) => {
+      const ws = context.workbook.worksheets.getItem('Settings');
+      const keyCell = ws.getRange('C26');
+      const modelCell = ws.getRange('C27');
+      keyCell.load('values');
+      modelCell.load('values');
+      await context.sync();
+
+      apiKey = String(keyCell.values[0][0] || '').trim();
+      const m = String(modelCell.values[0][0] || '').trim();
+      if (m) model = m;
+    });
+  } catch (err) {
+    apiKey = '';
+  }
+
+  if (!apiKey || apiKey === 'YOUR_API_KEY_HERE') {
+    setStatus('error', 'API key missing — enter it in Settings C26');
+    return false;
+  }
+  return true;
+}
+
+// ============================================================
+// EXCEL DATA EXTRACTION
+// ============================================================
+async function extractWorkbookData() {
+  try {
+    setStatus('loading', 'Reading workbook data...');
+
+    // Read API key and model from Settings sheet
+    const configOk = await loadConfigFromSheet();
+    if (!configOk) return;
+
+    await Excel.run(async (context) => {
+      const sheets = context.workbook.worksheets;
+      sheets.load('items/name');
+      await context.sync();
+
+      const sheetNames = sheets.items.map(s => s.name);
+
+      // Detect statement type
+      if (sheetNames.includes('BS Template')) statementType = 'BS';
+      else if (sheetNames.includes('CF Indirect')) statementType = 'CF';
+      else if (sheetNames.includes('PnL Template')) statementType = 'PL';
+
+      // Read settings
+      let settingsData = '';
+      if (sheetNames.includes('Settings')) {
+        const ws = context.workbook.worksheets.getItem('Settings');
+        const range = ws.getRange('A1:E20');
+        range.load('values');
+        await context.sync();
+        for (let r = 0; r < range.values.length; r++) {
+          const row = range.values[r].filter(v => v !== '').join(' | ');
+          if (row) settingsData += row + '\n';
+        }
+        // Extract company name from C8
+        companyName = range.values[7] && range.values[7][2] ? String(range.values[7][2]) : 'Company';
+      }
+
+      // Read template sheets
+      let templateData = '';
+      const sheetsToRead = [];
+      if (sheetNames.includes('Customer View')) {
+        sheetsToRead.push('Customer View');
+      } else {
+        // Fallback: Customer View not generated yet
+        setStatus('error', 'Run "Customer View" from the CFO Agent ribbon first');
+        document.getElementById('contextBadge').textContent = 'No Customer View';
+        return;
+      }
+
+      for (const shName of sheetsToRead) {
+        if (!sheetNames.includes(shName)) continue;
+        const ws = context.workbook.worksheets.getItem(shName);
+        const usedRange = ws.getUsedRange();
+        usedRange.load('values,rowCount,columnCount');
+        await context.sync();
+
+        templateData += '\n=== ' + shName + ' ===\n';
+        const maxRows = Math.min(usedRange.rowCount, 200);
+        const maxCols = Math.min(usedRange.columnCount, 40);
+
+        for (let r = 0; r < maxRows; r++) {
+          let rowStr = '';
+          for (let c = 0; c < maxCols; c++) {
+            const v = usedRange.values[r][c];
+            if (v !== '' && v !== null && v !== undefined) {
+              rowStr += '[C' + (c+1) + ']' + v + ' ';
+            }
+          }
+          if (rowStr) templateData += 'R' + (r+1) + ': ' + rowStr + '\n';
+        }
+      }
+
+      workbookData = settingsData + templateData;
+
+      // Build system prompt
+      systemPrompt = buildSystemPrompt(settingsData, templateData);
+
+      // Update UI
+      const stLabel = {BS:'Balance Sheet',CF:'Cash Flow',PL:'P&L'}[statementType] || 'Data';
+      document.getElementById('contextBadge').textContent = companyName + ' | ' + stLabel;
+      document.getElementById('userInput').placeholder = 'Ask about ' + companyName + '...';
+      setStatus('connected', 'Ready — ' + companyName + ' ' + stLabel);
+    });
+  } catch (err) {
+    setStatus('error', 'Error reading workbook');
+    console.error(err);
+  }
+}
+
+function buildSystemPrompt(settings, data) {
+  return `You are CFO-Agent Copilot, a financial analysis assistant for SMBC Asia Pacific's portfolio monitoring team.
+
+RULES:
+- All data below comes from the Customer View sheet — a filtered, clean output containing only matched line items with actual values.
+- State values with currency and period.
+- For calculations, show components then result.
+- For analysis, identify key drivers and implications.
+- Use **bold** for key figures.
+- Calculate absolute and % changes for comparisons.
+- Flag material variances proactively.
+- Never fabricate data. If unavailable, say so explicitly.
+
+KPIs:
+- Gross Profit Margin = Gross Profit / Revenue
+- EBITDA Margin = EBITDA / Revenue
+- Net Margin = Net Income / Revenue
+- Operating Margin = Operating Profit / Revenue
+- Current Ratio = Current Assets / Current Liabilities
+- Debt-to-Equity = Total Liabilities / Total Equity
+- ROE = Net Income / Total Equity (annualized)
+- ROA = Net Income / Total Assets (annualized)
+- OPEX Ratio = OPEX / Revenue
+- Cash Burn Rate = Net Cash Outflow / months
+
+SETTINGS:
+${settings}
+
+DATA:
+${data}`;
+}
+
+// ============================================================
+// CHAT
+// ============================================================
+function sendFromInput() {
+  const input = document.getElementById('userInput');
+  const msg = input.value.trim();
+  if (!msg || isProcessing) return;
+  input.value = '';
+  sendMessage(msg);
+}
+
+async function sendMessage(text) {
+  if (isProcessing) return;
+  if (!apiKey || apiKey === 'YOUR_API_KEY_HERE') {
+    addBubble('assistant', 'API key not configured. Enter your Anthropic API key in the Settings sheet, cell C26.', '');
+    return;
+  }
+
+  // Remove welcome
+  const welcome = document.getElementById('welcome');
+  if (welcome) welcome.remove();
+
+  // Add user message
+  addBubble('user', text);
+
+  // Show typing
+  isProcessing = true;
+  document.getElementById('sendBtn').disabled = true;
+  setStatus('loading', 'Analyzing...');
+  showTyping();
+
+  // Detect tier
+  const tier = detectTier(text);
+
+  // Call API
+  chatHistory.push({ role: 'user', content: text });
+  try {
+    const response = await callClaude(text);
+    hideTyping();
+    addBubble('assistant', response, tier);
+    chatHistory.push({ role: 'assistant', content: response });
+    setStatus('connected', 'Ready');
+  } catch (err) {
+    hideTyping();
+    addBubble('assistant', 'Error: ' + err.message, '');
+    setStatus('error', 'API error');
+  }
+
+  isProcessing = false;
+  document.getElementById('sendBtn').disabled = false;
+  document.getElementById('userInput').focus();
+}
+
+async function callClaude(userMsg) {
+  const resp = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'x-api-key': apiKey,
+      'anthropic-version': '2023-06-01',
+      'anthropic-dangerous-direct-browser-access': 'true'
+    },
+    body: JSON.stringify({
+      model: model,
+      max_tokens: 2048,
+      system: systemPrompt,
+      messages: chatHistory.concat([{ role: 'user', content: userMsg }])
+    })
+  });
+
+  if (!resp.ok) {
+    const errData = await resp.json().catch(() => ({}));
+    throw new Error(errData.error?.message || 'HTTP ' + resp.status);
+  }
+
+  const data = await resp.json();
+  return data.content[0].text;
+}
+
+// ============================================================
+// TIER DETECTION
+// ============================================================
+function detectTier(q) {
+  const lq = q.toLowerCase();
+  if (/compare|trend|bridge|driver|variance|analyze|waterfall|vs |cross/.test(lq)) return 'T2';
+  if (/ratio|margin|roe|roa|growth|calculate|ytd|burn|percent|change/.test(lq)) return 'T1';
+  return 'T0';
+}
+
+// ============================================================
+// UI HELPERS
+// ============================================================
+function addBubble(role, text, tier) {
+  const chat = document.getElementById('chat');
+  const div = document.createElement('div');
+  div.className = 'msg msg-' + (role === 'user' ? 'user' : 'assistant');
+
+  let html = '';
+  if (role === 'assistant' && tier) {
+    const labels = {
+      T0: 'Tier 0 — direct extraction',
+      T1: 'Tier 1 — calculation',
+      T2: 'Tier 2 — cross-statement'
+    };
+    html += '<div class="tier-badge tier-' + tier + '">' + (labels[tier] || tier) + '</div><br>';
+  }
+
+  html += formatResponse(role === 'user' ? escapeHtml(text) : formatMarkdown(text));
+  div.innerHTML = html;
+  chat.appendChild(div);
+  scrollToBottom();
+}
+
+function formatResponse(text) {
+  return text.replace(/\n/g, '<br>');
+}
+
+function formatMarkdown(text) {
+  let s = escapeHtml(text);
+  s = s.replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>');
+  s = s.replace(/`([^`]+)`/g, '<code>$1</code>');
+  s = s.replace(/^### (.+)$/gm, '<b style="font-size:13px">$1</b>');
+  s = s.replace(/^## (.+)$/gm, '<b style="font-size:14px">$1</b>');
+  s = s.replace(/^# (.+)$/gm, '<b style="font-size:15px">$1</b>');
+  // Simple table support
+  s = s.replace(/\|(.+)\|/g, function(match) {
+    const cells = match.split('|').filter(c => c.trim());
+    if (cells.every(c => /^[\s-:]+$/.test(c))) return '';
+    return '<div style="display:flex;gap:8px;font-size:11px;padding:2px 0">' +
+      cells.map(c => '<span style="flex:1">' + c.trim() + '</span>').join('') + '</div>';
+  });
+  return s;
+}
+
+function escapeHtml(s) {
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+function showTyping() {
+  const chat = document.getElementById('chat');
+  const div = document.createElement('div');
+  div.className = 'typing';
+  div.id = 'typingIndicator';
+  div.innerHTML = '<div class="dots"><span></span><span></span><span></span></div>&nbsp;Analyzing...';
+  chat.appendChild(div);
+  scrollToBottom();
+}
+
+function hideTyping() {
+  const el = document.getElementById('typingIndicator');
+  if (el) el.remove();
+}
+
+function scrollToBottom() {
+  const chat = document.getElementById('chat');
+  chat.scrollTop = chat.scrollHeight;
+}
+
+function resetChat() {
+  chatHistory = [];
+  document.getElementById('chat').innerHTML = '';
+  extractWorkbookData();
+  // Re-add welcome
+  const chat = document.getElementById('chat');
+  chat.innerHTML = `<div class="welcome" id="welcome">
+    <div class="logo-big">
+      <div style="width:6px;height:14px"></div>
+      <div style="width:6px;height:22px"></div>
+      <div style="width:6px;height:18px"></div>
+    </div>
+    <b>CFO-Agent Copilot</b><br>
+    Ask questions about your portfolio company's financial data.<br><br>
+    <div class="examples" id="welcomeExamples">
+      <span onclick="sendMessage('What is the cash balance?')">Cash balance</span>
+      <span onclick="sendMessage('What is the current ratio?')">Current ratio</span>
+      <span onclick="sendMessage('Show EBITDA margin')">EBITDA margin</span>
+      <span onclick="sendMessage('Revenue vs OL3 variance')">Revenue vs OL3</span>
+    </div>
+  </div>`;
+}
+</script>
+</body>
+</html>
